@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>时莞晴</title>
+    <style>
+        body { margin: 0; padding: 0; overflow: hidden; background-color: #05050a; }
+        canvas { display: block; }
+    </style>
+    <!-- 引入 Three.js 库 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<script>
+    // 1. 基础场景设置
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x05050a, 0.02); // 添加雾效，增加空间深度
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(0, 5, 30); // 相机位置
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // 2. 加载你的小怪物图片
+    const textureLoader = new THREE.TextureLoader();
+    // TODO: 请将这里的 'monster.png' 换成你的图片路径或网络链接
+    const monsterTexture = textureLoader.load('https://ts3.tc.mm.bing.net/th/id/OIP-C.xSUj5G4vHRUvng144KZB1gHaHe?r=0&rs=1&pid=ImgDetMain&o=7&rm=3'); 
+
+    // 3. 创建圣诞树主群组
+    const treeGroup = new THREE.Group();
+    scene.add(treeGroup);
+
+    // 4. 生成小怪物树叶 (使用 Sprite 保证永远面向镜头)
+    const monsterCount = 250; // 怪物数量
+    for (let i = 0; i < monsterCount; i++) {
+        const material = new THREE.SpriteMaterial({ 
+            map: monsterTexture, 
+            transparent: true,
+            depthWrite: false // 防止图片边缘出现黑框
+        });
+        const sprite = new THREE.Sprite(material);
+
+        // 螺旋圆锥分布算法
+        const t = i / monsterCount;
+        const radius = 12 * (1 - t); // 越往上半径越小
+        const angle = t * Math.PI * 15; // 螺旋圈数
+        const y = t * 25 - 10; // 树的高度范围
+
+        // 增加一点随机扰动，让分布看起来更自然
+        const randomR = radius + (Math.random() - 0.5) * 2;
+        
+        sprite.position.set(
+            Math.cos(angle) * randomR,
+            y,
+            Math.sin(angle) * randomR
+        );
+
+        // 随机大小
+        const scale = Math.random() * 1.5 + 1.5;
+        sprite.scale.set(scale, scale, 1);
+        
+        treeGroup.add(sprite);
+    }
+
+    // 5. 添加螺旋发光灯带 (模拟截图里的光环)
+    const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4 });
+    const linePoints = [];
+    for (let i = 0; i <= 100; i++) {
+        const t = i / 100;
+        const radius = 13 * (1 - t);
+        const angle = t * Math.PI * 15;
+        const y = t * 25 - 10;
+        linePoints.push(new THREE.Vector3(Math.cos(angle) * radius, y, Math.sin(angle) * radius));
+    }
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints(linePoints);
+    const spiralLine = new THREE.Line(lineGeometry, lineMaterial);
+    treeGroup.add(spiralLine);
+
+    // 6. 添加顶部发光星星 (用发光的精灵代替)
+    const starMaterial = new THREE.SpriteMaterial({ color: 0xffffcc, transparent: true, opacity: 0.8 });
+    const star = new THREE.Sprite(starMaterial);
+    star.position.set(0, 16, 0);
+    star.scale.set(4, 4, 1);
+    treeGroup.add(star);
+
+    // 7. 添加漫天飘雪粒子效果
+    const snowGeometry = new THREE.BufferGeometry();
+    const snowVertices = [];
+    for (let i = 0; i < 1000; i++) {
+        snowVertices.push(
+            (Math.random() - 0.5) * 100, // x
+            (Math.random() - 0.5) * 100, // y
+            (Math.random() - 0.5) * 100  // z
+        );
+    }
+    snowGeometry.setAttribute('position', new THREE.Float32BufferAttribute(snowVertices, 3));
+    const snowMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.6 });
+    const snow = new THREE.Points(snowGeometry, snowMaterial);
+    scene.add(snow);
+
+    // 8. 动画循环
+    let time = 0;
+    function animate() {
+        requestAnimationFrame(animate);
+        time += 0.01;
+
+        // 圣诞树缓慢旋转
+        treeGroup.rotation.y += 0.003;
+
+        // 雪花缓慢下落并循环
+        const positions = snow.geometry.attributes.position.array;
+        for (let i = 1; i < positions.length; i += 3) {
+            positions[i] -= 0.05; // 下落速度
+            if (positions[i] < -50) positions[i] = 50; // 掉到底部后回到顶部
+        }
+        snow.geometry.attributes.position.needsUpdate = true;
+
+        // 相机轻微浮动，增加空间感
+        camera.position.y = 5 + Math.sin(time) * 1;
+        camera.lookAt(0, 5, 0);
+
+        renderer.render(scene, camera);
+    }
+
+    // 窗口缩放适配
+    window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+</script>
+</body>
+</html>
